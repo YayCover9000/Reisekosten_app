@@ -10,6 +10,9 @@ aus einer JSON-Datei darin an. Benötigt Docker und Python 3.
 5. http://localhost:3000 öffnen. Beim ersten Login verlangt TREK ein neues Passwort
    (danach auch in `.env` ändern, falls weitere Reisen importiert werden sollen).
 
+`python3 wochenuebersicht.py` zeigt je Reisetag Einträge, freie Zeiten und Kosten
+(Einträge mit Uhrzeit zählen pauschal 2 Stunden).
+
 `.env`, `reise.json`, `data/` und `uploads/` sind in `.gitignore`: Dieses Repo ist öffentlich,
 persönliche Reisedaten gehören nicht hinein.
 
