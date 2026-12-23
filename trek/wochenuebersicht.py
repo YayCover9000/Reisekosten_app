@@ -53,7 +53,8 @@ def free_slots(blocks):
     return free
 
 
-def costs(budget, texts):
+def costs(budget, texts, persons=1):
+    """Budget items are totals; prices written into entries are per person."""
     booked = {}
     for item in budget:
         currency = item.get("currency") or "?"
@@ -69,7 +70,7 @@ def costs(budget, texts):
             high += int(match[2] or match[1])
         else:
             unpriced.append(text)
-    return booked, (low, high), unpriced
+    return booked, (low * persons, high * persons), unpriced
 
 
 def selftest():
@@ -82,6 +83,7 @@ def selftest():
     booked, planned, unpriced = costs([{"currency": "EUR", "total_price": 2}],
                                       ["Idee: a ca. 30 USD", "Vorschlag: b 42-45 USD", "Favorit: c", "Los 5 USD"])
     assert (booked, planned, unpriced) == ({"EUR": 2}, (72, 75), ["Favorit: c"])
+    assert costs([], ["Idee: a 42-45 USD"], 2)[1] == (84, 90)
     print("selftest ok")
 
 
@@ -110,9 +112,10 @@ def main():
         print(f"\n{day['date']}  frei: " + (", ".join(f"{clock(a)}-{clock(b)}" for a, b in free) or "-"))
         for time, text in sorted(entries):
             print(f"    {time or '--:--'}  {text}")
-    booked, (low, high), unpriced = costs(trek.call("GET", root + "/budget")["items"], texts)
+    persons = int(env.get("PERSONS", "1"))
+    booked, (low, high), unpriced = costs(trek.call("GET", root + "/budget")["items"], texts, persons)
     print("\nGebucht/erfasst: " + ", ".join(f"{v:.2f} {k}" for k, v in booked.items()))
-    print(f"Geplante Einträge mit Preis: {low}-{high} USD")
+    print(f"Geplante Einträge mit Preis, Personen: {persons}: {low}-{high} USD")
     for text in unpriced:
         print("Preis fehlt: " + text)
 

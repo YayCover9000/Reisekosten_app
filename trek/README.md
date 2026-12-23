@@ -11,7 +11,8 @@ aus einer JSON-Datei darin an. Benötigt Docker und Python 3.
    (danach auch in `.env` ändern, falls weitere Reisen importiert werden sollen).
 
 `python3 wochenuebersicht.py` zeigt je Reisetag Einträge, freie Zeiten und Kosten
-(Einträge mit Uhrzeit zählen pauschal 2 Stunden).
+(Einträge mit Uhrzeit zählen pauschal 2 Stunden). `PERSONS=2` in `.env` rechnet die Preise
+pro Person aus den Einträgen für zwei.
 
 `.env`, `reise.json`, `data/` und `uploads/` sind in `.gitignore`: Dieses Repo ist öffentlich,
 persönliche Reisedaten gehören nicht hinein.
