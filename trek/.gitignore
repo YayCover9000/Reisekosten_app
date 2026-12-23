@@ -1,0 +1,6 @@
+# Persönliche Reisedaten und TREK-Datenbank: nie ins öffentliche Repo
+.env
+reise.json
+data/
+uploads/
+__pycache__/

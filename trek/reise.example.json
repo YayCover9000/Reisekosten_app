@@ -1,0 +1,15 @@
+{
+  "trip": {"title": "Beispielreise", "start_date": "2030-05-01", "end_date": "2030-05-03", "currency": "EUR"},
+  "places": [
+    {"name": "Vessel, Hudson Yards", "lat": 40.7538, "lng": -74.0022, "day": "2030-05-02"}
+  ],
+  "accommodation": {
+    "place": {"name": "Beispielhotel", "lat": 40.75, "lng": -73.98},
+    "check_in": "2030-05-01", "check_out": "2030-05-03"
+  },
+  "bookings": [
+    {"type": "flight", "title": "Hinflug", "reservation_time": "2030-05-01T09:00", "reservation_end_time": "2030-05-01T12:00"}
+  ],
+  "notes": [{"day": "2030-05-01", "time": "05:45", "text": "Losfahren zum Flughafen"}],
+  "costs": [{"name": "Vessel Eintritt", "category": "activities", "total_price": 14, "currency": "USD"}]
+}

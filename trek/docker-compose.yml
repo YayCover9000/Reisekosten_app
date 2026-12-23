@@ -1,0 +1,14 @@
+# TREK (https://github.com/liketrek/TREK, AGPL-3.0), getestet mit Version 5.3.0
+services:
+  trek:
+    image: mauriceboe/trek:5.3.0
+    ports:
+      - "127.0.0.1:3000:3000"   # nur auf diesem Rechner erreichbar
+    environment:
+      - TZ=Europe/Berlin
+      - ADMIN_EMAIL=${ADMIN_EMAIL:?in .env setzen}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?in .env setzen}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    restart: unless-stopped
