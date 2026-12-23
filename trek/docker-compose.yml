@@ -6,7 +6,7 @@ services:
       - "127.0.0.1:3000:3000"   # nur auf diesem Rechner erreichbar
     environment:
       - TZ=Europe/Berlin
-      - COOKIE_SECURE=false   # Zugriff per http://localhost; bei Freigabe ins Netz entfernen und HTTPS nutzen
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}   # false für http://localhost; hinter HTTPS in .env auf true
       - ADMIN_EMAIL=${ADMIN_EMAIL:?in .env setzen}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?in .env setzen}
     volumes:
