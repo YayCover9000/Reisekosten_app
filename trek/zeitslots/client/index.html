@@ -37,8 +37,11 @@ const shortDay = (iso) => iso.slice(0, 10).split('-').reverse().join('.')
 const money = (value, currency) => value.toLocaleString('de-DE', { style: 'currency', currency })
 
 async function call(path, body) {
-  if (body) return trek.invoke(path, { method: 'POST', body: { tripId, ...body } })
-  return trek.invoke(`${path}${path.includes('?') ? '&' : '?'}tripId=${tripId}`)
+  const result = body
+    ? await trek.invoke(path, { method: 'POST', body: { tripId, ...body } })
+    : await trek.invoke(`${path}${path.includes('?') ? '&' : '?'}tripId=${tripId}`)
+  if (result && result.error) throw new Error(result.error)
+  return result
 }
 
 async function attempt(work) {

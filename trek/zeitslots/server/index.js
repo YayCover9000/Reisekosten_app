@@ -26,7 +26,8 @@ function tripRoute(method, path, handle) {
       try {
         return reply(200, await handle(ctx, tripId, input))
       } catch (error) {
-        if (error instanceof BadInput) return reply(400, { error: error.message })
+        // TREK drops the body of error responses, so the page would only see "status code 400".
+        if (error instanceof BadInput) return reply(200, { error: error.message })
         throw error
       }
     },

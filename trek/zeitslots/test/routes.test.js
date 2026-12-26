@@ -56,7 +56,8 @@ test('foreign trips and bad input are refused on every route', async () => {
     assert.equal((await call(method, path, { ...slot, tripId: 3 })).status, 404, path)
   }
   const bad = [{ end: '10:00' }, { title: ' ' }, { date: '2030-06-01' }, { price: -1 }, { currency: '' }, { source: 'javascript:alert(1)' }]
-  for (const change of bad) assert.equal((await call('POST', '/slots', { ...slot, ...change })).status, 400, JSON.stringify(change))
+  for (const change of bad) assert.ok((await call('POST', '/slots', { ...slot, ...change })).body.error, JSON.stringify(change))
+  assert.equal((await call('GET', '/week', { tripId: '1' })).body.days.flatMap((d) => d.slots).length, 0)
 })
 
 test('rejected suggestions stay away until they are brought back', async (t) => {
@@ -78,6 +79,6 @@ test('a Wikivoyage error reaches the user as text', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({ error: { info: 'too busy' } }))
   const { call } = await setup()
   const { status, body } = await call('GET', '/pages', { tripId: '1', q: 'x' })
-  assert.equal(status, 400)
+  assert.equal(status, 200) // TREK drops the body of error responses
   assert.match(body.error, /too busy/)
 })
