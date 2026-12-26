@@ -14,6 +14,9 @@ aus einer JSON-Datei darin an. Benötigt Docker und Python 3.
 (Einträge mit Uhrzeit zählen pauschal 2 Stunden). `PERSONS=2` in `.env` rechnet die Preise
 pro Person aus den Einträgen für zwei.
 
+Der Reiter „Zeitslots“ im Reiseplaner (eigene Slots, freie Zeiten, Vorschläge aus Wikivoyage) ist
+ein TREK-Plugin: [zeitslots/README.md](zeitslots/README.md).
+
 `.env`, `reise.json`, `data/` und `uploads/` sind in `.gitignore`: Dieses Repo ist öffentlich,
 persönliche Reisedaten gehören nicht hinein.
 

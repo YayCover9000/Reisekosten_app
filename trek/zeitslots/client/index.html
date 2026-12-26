@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeitslots</title>
+<!-- trek:ui -->
+<style>
+  body { margin: 0; padding: 16px; }
+  main { max-width: 860px; margin: 0 auto; display: grid; gap: 16px; }
+  h2, h3 { margin: 0; font-size: 1rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .day { display: grid; gap: 10px; }
+  .line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .time { min-width: 7.5em; font-variant-numeric: tabular-nums; }
+  .grow { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+  .free { border: 1px dashed currentColor; border-radius: 8px; padding: 6px 10px; }
+  form { display: grid; gap: 10px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  label { display: grid; gap: 4px; }
+  .details { font-size: .875rem; margin: 2px 0 0; }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite">Lädt …</main>
+<script>
+const app = document.getElementById('app')
+const { el, button } = trek.ui
+let tripId = null
+let week = null
+let panel = null // { date, kind: 'form' | 'research', slot | free, pages, result, query }
+
+const clock = (value) => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
+const range = (start, end) => (end ? `${clock(start)}–${clock(end)}` : clock(start))
+const day = (date) => new Date(`${date}T12:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const shortDay = (iso) => iso.slice(0, 10).split('-').reverse().join('.')
+const money = (value, currency) => value.toLocaleString('de-DE', { style: 'currency', currency })
+
+async function call(path, body) {
+  const result = body
+    ? await trek.invoke(path, { method: 'POST', body: { tripId, ...body } })
+    : await trek.invoke(`${path}${path.includes('?') ? '&' : '?'}tripId=${tripId}`)
+  if (result && result.error) throw new Error(result.error)
+  return result
+}
+
+async function attempt(work) {
+  try { return await work() } catch (error) { trek.notify('error', error.message || 'Das hat nicht geklappt') }
+}
+
+async function reload() {
+  week = await call('/week')
+  render()
+}
+
+const open = (next) => { panel = next; render() }
+
+function priceLabel(slot) {
+  if (slot.price === null) return 'Preis fehlt'
+  return slot.price === 0 ? 'kostenlos' : `${money(slot.price, slot.currency)} pro Person`
+}
+
+function sourceLine(item) {
+  if (!item.source) return null
+  const parts = [
+    `Preisangabe: ${item.priceText || 'fehlt'}`,
+    `Öffnungszeit: ${item.hours || 'fehlt'}`,
+    `Abgefragt: ${shortDay(item.queriedAt)}`,
+    `Eintrag zuletzt bearbeitet: ${item.edited ? shortDay(item.edited) : 'unbekannt'}`,
+  ]
+  return el('div', { class: 'details trek-muted' }, [
+    el('div', { text: parts.join(' · ') }),
+    el('div', { class: 'line' }, [
+      button('Quelle: Wikivoyage (CC BY-SA)', { variant: 'ghost', onClick: () => trek.openExternal(item.source) }),
+      item.url ? button('Website', { variant: 'ghost', onClick: () => trek.openExternal(item.url) }) : null,
+    ].filter(Boolean)),
+  ])
+}
+
+const fromRow = (row) => ({
+  id: row.id, date: row.date, start: clock(row.start_min), end: clock(row.end_min), title: row.title,
+  price: row.price, currency: row.currency, priceText: row.price_text, hours: row.hours, url: row.url,
+  source: row.source, edited: row.source_edited, queriedAt: row.queried_at,
+})
+
+function field(label, name, type, value, extra = {}) {
+  const input = el('input', { class: 'trek-input' })
+  Object.assign(input, { name, type, value: value ?? '', ...extra })
+  return el('label', {}, [el('span', { class: 'trek-label', text: label }), input])
+}
+
+function slotForm(slot) {
+  const form = el('form', { class: 'trek-card' }, [
+    el('h3', { text: slot.id ? 'Slot ändern' : 'Slot eintragen' }),
+    field('Titel', 'title', 'text', slot.title, { required: true, maxLength: 200 }),
+    el('div', { class: 'fields' }, [
+      field('Tag', 'date', 'date', slot.date, { required: true }),
+      field('Beginn', 'start', 'time', slot.start, { required: true }),
+      field('Ende', 'end', 'time', slot.end, { required: true }),
+      field('Preis pro Person', 'price', 'number', slot.price, { min: 0, step: '0.01', placeholder: 'fehlt' }),
+      field('Währung', 'currency', 'text', slot.currency, { maxLength: 3, placeholder: 'z. B. USD' }),
+    ]),
+    sourceLine(slot),
+  ].filter(Boolean))
+  const save = button('Slot speichern', { variant: 'primary' })
+  save.type = 'submit'
+  const cancel = button('Abbrechen', { variant: 'ghost', onClick: () => open(null) })
+  cancel.type = 'button'
+  form.append(el('div', { class: 'line' }, [save, cancel]))
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const values = Object.fromEntries(new FormData(form))
+    save.disabled = true
+    attempt(async () => {
+      await call('/slots', {
+        ...slot, ...values,
+        price: values.price === '' ? null : Number(values.price),
+        currency: values.currency.trim().toUpperCase(),
+      })
+      panel = null
+      await reload()
+    }).finally(() => { save.disabled = false })
+  })
+  return form
+}
+
+function suggestion(item, result, free) {
+  const data = { ...item, source: result.source, queriedAt: result.queriedAt }
+  return el('li', { class: 'trek-card' }, [
+    el('div', { class: 'line' }, [
+      el('strong', { class: 'grow', text: item.name }),
+      button('Übernehmen', {
+        variant: 'primary',
+        onClick: () => open({
+          date: panel.date, kind: 'form',
+          slot: { ...data, title: item.name, date: panel.date, start: clock(free[0]), end: clock(Math.min(free[0] + 120, free[1])) },
+        }),
+      }),
+      button('Verwerfen', {
+        variant: 'secondary',
+        onClick: () => attempt(async () => {
+          await call('/reject', { page: result.page, name: item.name })
+          result.listings = result.listings.filter((other) => other !== item)
+          result.rejected += 1
+          render()
+        }),
+      }),
+    ]),
+    el('div', { class: 'details', text: item.content }),
+    sourceLine(data),
+  ])
+}
+
+function research() {
+  const { free, pages, result } = panel
+  const current = panel
+  const load = (page) => attempt(async () => {
+    current.result = await call(`/listings?page=${encodeURIComponent(page)}`)
+    render()
+  })
+  const form = el('form', {}, [
+    field('Ort oder Stadtteil (englischer Name bei Wikivoyage)', 'q', 'text', panel.query, { required: true, maxLength: 100, placeholder: 'z. B. Berlin/Mitte' }),
+  ])
+  const search = button('Orte suchen', { variant: 'primary' })
+  search.type = 'submit'
+  const close = button('Schließen', { variant: 'ghost', onClick: () => open(null) })
+  close.type = 'button'
+  form.append(el('div', { class: 'line' }, [search, close]))
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    current.query = new FormData(form).get('q')
+    attempt(async () => {
+      current.pages = (await call(`/pages?q=${encodeURIComponent(current.query)}`)).pages
+      current.result = null
+      render()
+    })
+  })
+  const parts = [el('h3', { text: `Recherche für ${range(...free)}` }), form]
+  if (pages && !result) {
+    parts.push(pages.length
+      ? el('div', { class: 'line' }, pages.map((page) => button(page, { variant: 'secondary', onClick: () => load(page) })))
+      : el('p', { text: 'Kein Ort mit diesem Namen gefunden.' }))
+  }
+  if (result) {
+    parts.push(el('div', { class: 'line' }, [
+      el('strong', { class: 'grow', text: `${result.page}: ${result.listings.length} Vorschläge` }),
+      result.rejected ? button(`${result.rejected} verworfene wieder zeigen`, {
+        variant: 'ghost',
+        onClick: () => attempt(async () => { await call('/reject/undo', { page: result.page }); await load(result.page) }),
+      }) : null,
+      button('Anderer Ort', { variant: 'ghost', onClick: () => { current.result = null; render() } }),
+    ].filter(Boolean)))
+    parts.push(result.listings.length
+      ? el('ul', {}, result.listings.map((item) => suggestion(item, result, free)))
+      : el('p', { text: 'Diese Seite hat keine offenen Vorschläge. Bei großen Städten stehen sie auf den Seiten der Stadtteile.' }))
+  }
+  return el('section', { class: 'day' }, parts)
+}
+
+function slotLine(row) {
+  const slot = fromRow(row)
+  return el('li', {}, [
+    el('div', { class: 'line' }, [
+      el('span', { class: 'time', text: range(row.start_min, row.end_min) }),
+      el('strong', { class: 'grow', text: row.title }),
+      el('span', { class: `trek-chip ${row.price === null ? 'trek-chip--warning' : 'trek-chip--success'}`, text: priceLabel(row) }),
+      button('Ändern', { variant: 'ghost', onClick: () => open({ date: row.date, kind: 'form', slot }) }),
+      button('Löschen', {
+        variant: 'ghost',
+        onClick: () => attempt(async () => {
+          if (!(await trek.confirm({ title: 'Slot löschen', message: `${row.title} wirklich löschen?`, confirmLabel: 'Löschen', cancelLabel: 'Abbrechen', danger: true }))) return
+          await call('/slots/delete', { id: row.id })
+          await reload()
+        }),
+      }),
+    ]),
+    sourceLine(slot),
+  ].filter(Boolean))
+}
+
+function plannedLine(entry) {
+  return el('li', { class: 'line trek-muted' }, [
+    el('span', { class: 'time', text: entry.start === null ? 'ohne Uhrzeit' : range(entry.start, entry.end) }),
+    el('span', { class: 'grow', text: entry.text }),
+  ])
+}
+
+function freeLine(date, free) {
+  return el('li', { class: 'line free' }, [
+    el('span', { class: 'time', text: range(...free) }),
+    el('span', { class: 'grow', text: 'frei' }),
+    button('Slot eintragen', {
+      variant: 'secondary',
+      onClick: () => open({ date, kind: 'form', slot: { date, start: clock(free[0]), end: clock(Math.min(free[0] + 120, free[1])) } }),
+    }),
+    button('Recherche', { variant: 'primary', onClick: () => open({ date, kind: 'research', free }) }),
+  ])
+}
+
+function daySection({ date, planned, slots, free }) {
+  const lines = [
+    ...planned.map((entry) => [entry.start ?? 1440, plannedLine(entry)]),
+    ...slots.map((row) => [row.start_min, slotLine(row)]),
+    ...free.map((times) => [times[0], freeLine(date, times)]),
+  ].sort((a, b) => a[0] - b[0])
+  const parts = [el('h2', { text: day(date) }), el('ul', {}, lines.map((line) => line[1]))]
+  if (!free.length) parts.push(el('p', { class: 'trek-muted', text: 'Keine freie Zeit zwischen 9 und 22 Uhr.' }))
+  if (panel && panel.date === date) parts.push(panel.kind === 'form' ? slotForm(panel.slot) : research())
+  return el('section', { class: 'trek-card day' }, parts)
+}
+
+function render() {
+  const sums = Object.entries(week.sums).map(([currency, value]) => money(value, currency))
+  const summary = [`Slots pro Person: ${sums.join(' + ') || 'noch keine Kosten'}`]
+  if (week.missing) summary.push(`${week.missing} ohne Preis, nicht mitgerechnet`)
+  const parts = [el('div', { class: 'trek-card' }, [el('strong', { text: summary.join(' · ') })])]
+  if (!week.days.length) parts.push(el('p', { text: 'Diese Reise hat noch keine Daten. Lege in TREK Beginn und Ende fest.' }))
+  if (week.outside.length) {
+    parts.push(el('section', { class: 'trek-card day' }, [
+      el('h2', { text: 'Außerhalb der Reisedaten, nicht mitgerechnet' }),
+      el('ul', {}, week.outside.map(slotLine)),
+      panel && week.outside.some((row) => row.date === panel.date) ? slotForm(panel.slot) : null,
+    ].filter(Boolean)))
+  }
+  app.replaceChildren(...parts, ...week.days.map(daySection))
+}
+
+trek.onContext((context) => {
+  if (!context.tripId || context.tripId === tripId) return
+  tripId = context.tripId
+  panel = null
+  reload().catch((error) => { app.textContent = `Zeitslots konnten nicht geladen werden: ${error.message}` })
+})
+// Entries changed elsewhere in TREK move the free times; an open form keeps its input.
+trek.onEvent(() => { if (tripId && !panel) attempt(reload) })
+</script>
+</body>
+</html>
