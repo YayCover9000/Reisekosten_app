@@ -4,7 +4,7 @@ const API = 'https://en.wikivoyage.org/w/api.php'
 async function api(params) {
   const url = `${API}?${new URLSearchParams({ format: 'json', formatversion: '2', ...params })}`
   const response = await fetch(url, {
-    headers: { 'user-agent': 'trek-zeitslots-plugin/0.1.0' },
+    headers: { 'user-agent': 'trek-zeitslots-plugin/0.1.1' },
     signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) throw new Error(`Wikivoyage antwortet mit Status ${response.status}`)
